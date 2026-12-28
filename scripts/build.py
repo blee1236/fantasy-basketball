@@ -8,13 +8,14 @@ Usage: python3 scripts/build.py YYYY-MM-DD
 import datetime as dt, json, math, re, statistics as st, sys, urllib.request
 from pathlib import Path
 
+from zscore import zscores
+
 ROOT = Path(__file__).resolve().parent.parent
 MINE = "Bennett's Brilliant Team"
 CATS = ["FG%", "FT%", "3PTM", "PTS", "REB", "AST", "ST", "BLK", "TO"]
 SLOTS = {"10454": "PG", "6205": "SG", "10582": "G", "6515": "SF", "10275": "PF", "10595": "F",
          "10592": "C", "10294": "C", "5636": "Util", "5827": "Util", "6441": "BN", "10468": "BN",
          "5327": "BN", "10590": "IL", "10450": "IL"}
-POOL = 156     # 12 teams x 13 active roster spots
 ROSTER = 13    # best 13 count toward a team's strength
 SPREAD = 1.5   # weekly luck, relative to the spread between teams
 
@@ -64,20 +65,7 @@ def score(per_game, current=False):
             p["_"] = r if per_game else [x * gp for x in r]
         else:
             p["_"] = [x / p["gp"] for x in p["raw"]] if per_game else p["raw"]
-    pool = sorted(group, key=lambda p: -p["_"][4 + 1])[:POOL]
-    for _ in range(12):
-        fg = sum(p["_"][0] for p in pool) / sum(p["_"][1] for p in pool)
-        ft = sum(p["_"][2] for p in pool) / sum(p["_"][3] for p in pool)
-        for p in group:
-            r = p["_"]
-            p["v"] = [r[0] - fg * r[1], r[2] - ft * r[3], *r[4:10], -r[10]]
-        mu = [st.mean(p["v"][i] for p in pool) for i in range(9)]
-        sd = [st.pstdev(p["v"][i] for p in pool) for i in range(9)]
-        for p in group:
-            p["z"] = [(p["v"][i] - mu[i]) / sd[i] for i in range(9)]
-        pool = sorted(group, key=lambda p: -sum(p["z"]))[:POOL]
-    ranked = sorted(group, key=lambda p: -sum(p["z"]))
-    return {p["id"]: (i + 1, sum(p["z"]), p["z"]) for i, p in enumerate(ranked)}
+    return zscores({p["id"]: p["_"] for p in group})[0]
 
 
 avg, tot = score(True), score(False)

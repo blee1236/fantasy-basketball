@@ -41,6 +41,9 @@ select,input{font:inherit;padding:6px 9px;border:1px solid #b9c7d4;border-radius
 details{margin-top:22px}summary{cursor:pointer;font-weight:600;color:var(--navy);margin-bottom:10px}
 .vs{display:grid;grid-template-columns:1fr auto 1fr;gap:18px;align-items:center;background:#fff;border:1px solid var(--line);border-radius:8px;padding:16px;margin-bottom:14px}.vs>div:first-child{text-align:right}.vs b{font-size:18px;color:var(--deep);display:block}.vs .sc{font-size:34px;font-weight:700;color:var(--deep);white-space:nowrap}.vs .sc span{font-size:14px;font-weight:500;color:var(--muted);margin:0 10px}
 .win{background:#d8f0d2;font-weight:700}.pos{background:#eaf0f5;font-weight:700}tr.bn td:not(.pos){color:var(--muted)}.g{display:block;font-size:11px}
+.find{position:relative;max-width:420px;margin-bottom:12px}.find input{width:100%;font-size:16px}.find ul{list-style:none;margin:4px 0 0;padding:4px;position:absolute;z-index:4;left:0;right:0;background:#fff;border:1px solid var(--line);border-radius:8px;box-shadow:0 6px 18px #0c234026}.find ul:empty{display:none}.find li button{all:unset;box-sizing:border-box;width:100%;padding:7px 9px;border-radius:5px;cursor:pointer}.find li button:hover,.find li button:focus-visible{background:var(--pale)}
+.quick{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:20px}.quick button{font:inherit;font-size:13px;padding:4px 10px;border:1px solid #b9c7d4;border-radius:14px;background:#fff;color:var(--navy);cursor:pointer}.quick button[aria-pressed=true]{background:var(--navy);color:#fff}
+.chart{position:relative;background:#fff;border:1px solid var(--line);border-radius:8px;margin-bottom:14px}.chart svg{display:block;width:100%}.chart text{font-size:12px;fill:var(--muted)}.chart text.v{fill:var(--deep);font-weight:700}.tip{position:absolute;pointer-events:none;background:var(--deep);color:#fff;border-radius:6px;padding:6px 9px;font-size:12px;white-space:nowrap;transform:translate(-50%,calc(-100% - 12px))}
 @media(max-width:600px){th,td{padding:6px 7px}}
 </style>
 </head>
@@ -50,7 +53,7 @@ details{margin-top:22px}summary{cursor:pointer;font-weight:600;color:var(--navy)
 <script>
 'use strict';
 const $=s=>document.querySelector(s),esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
-const TABS=[['matchup','Matchup'],['team','My team'],['live','Live'],['standings','Standings'],['leaders','Category leaders'],['rankings','Rankings'],['strengths','Strengths'],['targets','Targets'],['schedule','Schedule'],['news','News'],['free','Free agents']];
+const TABS=[['matchup','Matchup'],['team','My team'],['live','Live'],['standings','Standings'],['leaders','Category leaders'],['rankings','Rankings'],['history','Player history'],['strengths','Strengths'],['targets','Targets'],['schedule','Schedule'],['news','News'],['free','Free agents']];
 let D,by={},stars=new Set();
 const view={time:'ros',unit:'avg',pos:'',own:'',q:'',sort:'r',dir:1,all:false};
 const store={get(){try{return JSON.parse(localStorage.getItem('fbb-stars'))}catch{return null}},set(){try{localStorage.setItem('fbb-stars',JSON.stringify([...stars]))}catch{}}};
@@ -97,6 +100,20 @@ leaders(){const full=['Field goal %','Free throw %','Three-pointers','Points','R
   <details><summary>See every team's rank</summary><div class="scroll"><table class="heat"><thead><tr><th class="l">Team</th>${D.catNames.map(c=>`<th>${c}</th>`).join('')}</tr></thead><tbody>${D.teams.map(t=>`<tr class="${t.me?'me':''}"><td class="l"><b>${nm(t)}</b></td>${t.rk.map((r,i)=>`<td class="h" style="background:${rkHeat(r)}" title="${catv(t.tot[i],i)}">${r}</td>`).join('')}</tr>`).join('')}</tbody></table></div></details>`},
 rankings(){return `<h2>Player rankings</h2><p class="note">${view.time==='ros'?"Built from Yahoo's projections for remaining games.":'Built from season stats so far.'} ${view.unit==='avg'?'Per-game averages'+(view.time==='now'?', minimum 5 games.':'.'):'Totals, so games played count.'} Draft is the overall pick in our league.</p>${filters(true)}<div class="bar">${key}</div>`+table(D.players.filter(p=>pass(p)))},
 free(){return `<h2>Free agents</h2><p class="note">Unrostered when this snapshot was taken. Last 30 is the player's per-game rank over the past 30 days.</p>${filters(false)}<div class="bar">${key}</div>`+table(D.players.filter(p=>pass(p,true)))},
+history(){if(!H){loadHist();return '<h2>Player history</h2><p role="status" id="hmsg">Loading player history…</p>'}
+  const roster=Object.keys(D.slots).map(i=>histOf(by[i])).filter(i=>i>=0);if(view.hp==null)view.hp=roster[0];
+  const [n,debut,S]=H.players[view.hp],u=view.unit==='avg'?0:1,rk=s=>s[4+u],ok=S.filter(rk),best=ok.length?ok.reduce((a,b)=>rk(b)<rk(a)?b:a):null,last=S[S.length-1];
+  const f=x=>u?Math.round(x).toLocaleString():x.toFixed(1);
+  const rows=[...S].reverse().map(s=>{const I=H.seasons[s[0]],b=I.base[u],r=s.slice(6).map(x=>u?x:x/s[2]),v=[r[0]-b[0]*r[1],r[2]-b[1]*r[3],...r.slice(4,10),-r[10]],z=v.map((x,i)=>(x-b[2+i])/b[11+i]),c=[r[1]?r[0]/r[1]:null,r[3]?r[2]/r[3]:null,...r.slice(4)];
+    return `<tr><td class="l"><b>${yr(s[0])}</b>${s[0]===H.current?' <span class="mut">so far</span>':''}</td><td>${rk(s)?`<b>${rk(s)}</b>`:`<span class="mut" title="Averages need at least ${I.min} games">Under ${I.min} games</span>`}</td><td>${s[1]||'–'}</td><td>${s[2]}</td><td>${(s[3]/s[2]).toFixed(1)}</td>`+c.map((x,i)=>`<td class="h" style="background:${heat(z[i])}">${x==null?'–':i<2?pct(x)+`<small>(${f(r[i*2])}/${f(r[i*2+1])})</small>`:f(x)}</td>`).join('')+`<td><b>${z.reduce((a,x)=>a+x,0).toFixed(2)}</b></td></tr>`}).join('');
+  setTimeout(drawHist);
+  return `<h2>Player history</h2><p class="note">Where a player ranked in 9-category value each season, against everyone who played that year. Covers every season since ${yr(H.first)}, active or retired.</p>
+  <div class="find"><input type="search" id="hq" placeholder="Search any player, like Scottie Barnes" aria-label="Search any player" autocomplete="off"><ul id="hres" aria-label="Matching players"></ul></div>
+  <div class="quick" role="group" aria-label="My roster">${roster.map(i=>`<button data-hist="${i}" aria-pressed="${i===view.hp}">${esc(H.players[i][0])}</button>`).join('')}</div>
+  <h3>${esc(n)}</h3><p class="note">${best?`Best finish: <b>#${rk(best)}</b> in ${yr(best[0])}${best[0]===H.current?' so far':''}. `:''}${last!==best&&rk(last)?`${last[0]===H.current?'This season so far':'Last season, '+yr(last[0])}: <b>#${rk(last)}</b>.`:''}${debut&&debut+1<H.first?` Debuted in ${yr(debut+1)}, and earlier seasons are not covered.`:''}</p>
+  <div class="bar">${seg('unit',[['avg','Averages'],['tot','Totals']])}${key}</div>${ok.length?'<div class="chart" id="hchart"></div>':''}
+  <div class="scroll"><table class="heat"><thead><tr><th class="l">SEASON</th><th>RANK</th><th>TEAM</th><th>GP</th><th>MPG</th>${['FG%','FT%','3PM','PTS','REB','AST','STL','BLK','TO','TOTAL'].map(c=>`<th>${c}</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table></div>
+  <p class="note" style="margin-top:12px">Colors compare each stat with that season's top 156 players. Averages ranks need 20 games, fewer in shortened seasons and 5 this season. Stats are from ESPN through ${day(H.asOf)}, so this season's rank can sit a few spots from the Rankings tab, which uses Yahoo's numbers.</p>`},
 strengths(){const g=(t,f)=>D.cats.filter(f).map(c=>c.c).join(', ')||'None';
   return `<h2>Strengths and weaknesses</h2><p class="note"><b>Strong from here:</b> ${g('',c=>c.proj<=4)}. <b>Weak from here:</b> ${g('',c=>c.proj>=9)}. Projected rank compares each roster's best 13 players using Yahoo's remaining-game projections.</p><div class="scroll"><table class="heat"><thead><tr><th class="l">Category</th><th>Rank so far</th><th>Projected rank</th><th>Weekly record</th><th>My season total</th><th>League average</th></tr></thead><tbody>${D.cats.map((c,i)=>`<tr><td class="l"><b>${c.c}</b></td><td class="h" style="background:${rkHeat(c.now)}">${D.ord[c.now]}</td><td class="h" style="background:${rkHeat(c.proj)}">${D.ord[c.proj]}</td><td>${c.wl}</td><td>${catv(c.v,i)}</td><td>${catv(c.avg,i)}</td></tr>`).join('')}</tbody></table></div>
   <p class="note" style="margin-top:12px">My roster projects for ${D.expected.toFixed(1)} of 9 categories against an average opponent, ${D.ord[D.powerRank]} in the league. That assumes the projections hold and injured players return on Yahoo's timetable.</p>`},
@@ -201,6 +218,24 @@ function drawMatch(ds,all){const now={},pl=i=>by[i],gm=(p,d)=>p&&all[d].games[EA
   const idle=A.map(x=>pl(x[1])).filter(p=>p&&!gm(p,d)),ben=bn(a).map(x=>pl(x[1])).filter(p=>p&&p.inj!=='O'&&gm(p,d)?.st==='pre');
   $('#mtip').innerHTML=d>=etDay()&&idle.length&&ben.length?`<b>Lineup check:</b> ${ben.map(p=>esc(p.n)).join(', ')} ${ben.length>1?'have games':'has a game'} but ${ben.length>1?'are':'is'} on the bench, while ${idle.map(p=>esc(p.n)).join(', ')} ${idle.length>1?'start':'starts'} with no game.`:'';
   mprev=now}
+let H=null,hload=false;
+const yr=y=>`${y-1}-${String(y%100).padStart(2,'0')}`;
+// Yahoo shortens some first names, so fall back to first initial plus surname among current players.
+const histOf=p=>{const now=H.players.map((x,i)=>[x,i]).filter(([x])=>x[2][x[2].length-1][0]===H.current),full=now.filter(([x])=>words(x[0]).join(' ')===words(p.n).join(' ')),m=full.length?full:now.filter(([x])=>pkey(x[0])===pkey(p.n));return m.length===1?m[0][1]:-1};
+async function loadHist(){if(hload)return;hload=true;try{const r=await fetch('data/history.json',{cache:'no-cache'});if(!r.ok)throw Error(r.status);H=await r.json();if(cur==='history')draw()}catch(e){console.error(e);if($('#hmsg'))$('#hmsg').textContent='Player history could not be loaded. Reopen this tab to try again.'}finally{hload=false}}
+function findHist(q){const w=fold(q).replace(/['.’]/g,'').trim().split(/\s+/).filter(Boolean);if(!w.length)return[];
+  return H.players.map((p,i)=>({p,i,k:words(p[0])})).filter(x=>w.every(a=>x.k.some(b=>b.startsWith(a)))).sort((a,b)=>b.p[2][b.p[2].length-1][0]-a.p[2][a.p[2].length-1][0]||b.p[2].length-a.p[2].length).slice(0,8)}
+function drawSearch(){const q=$('#hq').value,r=findHist(q);$('#hres').innerHTML=r.map(({p,i})=>{const s=p[2],a=s[0][0],b=s[s.length-1];return `<li><button data-hist="${i}"><b>${esc(p[0])}</b> <span class="mut">${b[1]} · ${a===b[0]?yr(a):yr(a)+' to '+yr(b[0])}</span></button></li>`}).join('')||(q.trim()?'<li class="mut" style="padding:7px 9px">No player found</li>':'')}
+function drawHist(){const box=$('#hchart');if(!box||cur!=='history')return;const [n,,S]=H.players[view.hp],u=view.unit==='avg'?4:5,W=box.clientWidth,Ht=250,L=46,Rt=28,T=30,B=34,a=S[0][0],b=S[S.length-1][0],ps=S.filter(s=>s[u]);
+  const worst=Math.max(...ps.map(s=>s[u])),step=[5,10,20,25,50,100,200].find(x=>worst/x<=5)||200,top=Math.max(step,Math.ceil(worst/step)*step),X=y=>a===b?(L+W-Rt)/2:L+16+(y-a)*(W-L-Rt-32)/(b-a),Y=r=>T+(r-1)*(Ht-T-B)/(top-1);
+  const ticks=[1];for(let t=step;t<=top;t+=step)ticks.push(t);const every=Math.ceil((b-a+1)/Math.max(1,Math.floor((W-L-Rt)/64)));
+  let path='',prev=0;for(const s of ps){path+=(prev===s[0]-1?'L':'M')+X(s[0]).toFixed(1)+' '+Y(s[u]).toFixed(1);prev=s[0]}
+  const best=ps.reduce((x,y)=>y[u]<x[u]?y:x),lab=new Set(ps.length<=8?ps:[best,ps[ps.length-1]]);
+  let xl='';for(let y=b;y>=a;y-=every)xl+=`<text x="${X(y)}" y="${Ht-12}" text-anchor="middle">${yr(y)}</text>`;
+  box.innerHTML=`<svg viewBox="0 0 ${W} ${Ht}" height="${Ht}" role="img" aria-label="${esc(n)}'s rank by season, best at the top. The table below has every value.">${ticks.map(t=>`<line x1="${L}" x2="${W-Rt}" y1="${Y(t)}" y2="${Y(t)}" stroke="#e6ecf2"/><text x="${L-8}" y="${Y(t)+4}" text-anchor="end">#${t}</text>`).join('')}${xl}<line id="hx" y1="${T}" y2="${Ht-B}" stroke="#9fb1c1" visibility="hidden"/><path d="${path}" fill="none" stroke="#1D4F91" stroke-width="2" stroke-linejoin="round"/>${ps.map(s=>`<circle cx="${X(s[0])}" cy="${Y(s[u])}" r="4.5" fill="#1D4F91" stroke="#fff" stroke-width="2"/>`).join('')}${[...lab].map(s=>`<text class="v" x="${X(s[0])}" y="${Y(s[u])-10}" text-anchor="middle">${s[u]}</text>`).join('')}</svg><div class="tip" hidden></div>`;
+  const tip=box.querySelector('.tip'),hx=$('#hx');box.onpointermove=box.onpointerdown=e=>{const x=e.clientX-box.getBoundingClientRect().left,s=ps.reduce((p,q)=>Math.abs(X(q[0])-x)<Math.abs(X(p[0])-x)?q:p),c=X(s[0]);tip.hidden=false;tip.innerHTML=`<b>#${s[u]}</b> of ${H.seasons[s[0]].n[u-4]}<br>${yr(s[0])} · ${s[1]} · ${s[2]} games`;const h=tip.offsetWidth/2+4;tip.style.left=Math.min(W-h,Math.max(h,c))+'px';const up=Y(s[u])>78;tip.style.top=Y(s[u])+'px';tip.style.transform=up?'':'translate(-50%,14px)';hx.setAttribute('x1',c);hx.setAttribute('x2',c);hx.setAttribute('visibility','visible')};
+  box.onpointerleave=()=>{tip.hidden=true;hx.setAttribute('visibility','hidden')}}
+addEventListener('resize',drawHist);
 document.addEventListener('visibilitychange',()=>{if(document.hidden)return;if(cur==='live')loadLive();if(cur==='matchup')loadMatch()});
 let cur='matchup';
 function draw(){$('#tabs').innerHTML=TABS.map(([k,t])=>`<button role="tab" id="t-${k}" data-tab="${k}" aria-controls="main" aria-selected="${k===cur}" tabindex="${k===cur?0:-1}">${t}</button>`).join('');$('#main').setAttribute('aria-labelledby','t-'+cur);const s=$('#main .scroll'),x=s?.scrollLeft||0;$('#main').innerHTML=R[cur]();const n=$('#main .scroll');if(n)n.scrollLeft=x}
@@ -209,11 +244,13 @@ document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)r
   if(d.tab)go(d.tab,true);
   else if(d.star){const on=!stars.has(d.star);on?stars.add(d.star):stars.delete(d.star);store.set();
     if(cur==='news')drawNews();else document.querySelectorAll(`[data-star="${d.star}"]`).forEach(x=>{x.textContent=on?'★':'☆';x.setAttribute('aria-pressed',on)})}
+  else if(d.hist){view.hp=+d.hist;draw();$(`.quick [data-hist="${d.hist}"]`)?.focus({preventScroll:true})}
   else if(d.sort){if(view.sort===d.sort)view.dir*=-1;else{view.sort=d.sort;view.dir=LOW.has(d.sort)?1:-1}draw();$(`[data-sort="${d.sort}"]`)?.focus({preventScroll:true})}
   else if(d.set){const [k,v]=d.set.split(':');view[k]=v;draw();$(`[data-set="${d.set}"]`)?.focus({preventScroll:true})}
   else if('all' in d){view.all=true;draw()}});
 document.addEventListener('change',e=>{const k=e.target.dataset.sel;if(k){view[k]=e.target.value;draw();$(`[data-sel="${k}"]`).focus()}});
-document.addEventListener('input',e=>{if(e.target.id==='q'){view.q=e.target.value;const c=e.target.selectionStart;draw();const q=$('#q');q.focus();q.setSelectionRange(c,c)}});
+document.addEventListener('keydown',e=>{if(e.target.id!=='hq')return;if(e.key==='Enter'){const b=$('#hres button');if(b)b.click()}else if(e.key==='Escape'){e.target.value='';drawSearch()}else if(e.key==='ArrowDown'){e.preventDefault();$('#hres button')?.focus()}});
+document.addEventListener('input',e=>{if(e.target.id==='hq'){drawSearch();return}if(e.target.id==='q'){view.q=e.target.value;const c=e.target.selectionStart;draw();const q=$('#q');q.focus();q.setSelectionRange(c,c)}});
 $('#tabs').addEventListener('keydown',e=>{const i=TABS.findIndex(t=>t[0]===cur),s={ArrowRight:1,ArrowLeft:-1}[e.key];if(s){go(TABS[(i+s+TABS.length)%TABS.length][0],true);$('#t-'+cur).focus()}});
 addEventListener('hashchange',()=>go(location.hash.slice(1)));
 fetch('data/league.json',{cache:'no-cache'}).then(r=>{if(!r.ok)throw Error();return r.json()}).then(d=>{D=d;D.players.forEach(p=>by[p.id]=p);stars=new Set(store.get()||Object.keys(D.slots));$('#sub').textContent=`${D.ord[D.place]} place, ${D.record} · 12-team, 9-category · League data as of ${day(D.asOf)}`;go(location.hash.slice(1)||'matchup')}).catch(e=>{console.error(e);$('#sub').textContent='';$('#main').innerHTML='<p>The league data could not be loaded. Refresh to try again.</p>'});
