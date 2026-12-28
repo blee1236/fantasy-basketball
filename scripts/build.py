@@ -1,7 +1,7 @@
 """Turn a Yahoo league export (.raw.txt, git-ignored) into data/league.json.
 
-The raw export holds other managers' team names, so it stays local. The published
-JSON identifies opponents only by their place in the standings.
+The raw export stays local. The published JSON includes league team names (Bennett
+asked for them on 2026-12-28) but no managers' names or photos.
 
 Usage: python3 scripts/build.py YYYY-MM-DD
 """
@@ -161,7 +161,7 @@ for d in trades:
 # Season-to-date team totals, straight from Yahoo.
 totals = {r[0]: [num(x) for x in r[1:]] for r in (l[2:].split("|") for l in lines if l.startswith("T~")) if r[0] in place}
 srank = lambda t, i: 1 + sum((o[i] < totals[t][i]) if i == 8 else (o[i] > totals[t][i]) for o in totals.values())
-teams = [dict(place=int(r[0]), me=r[1] == MINE, rec=r[2], pct=r[3], gb=r[4], last=r[5], moves=r[7], proj=round(now[r[1]], 2),
+teams = [dict(place=int(r[0]), name=r[1], me=r[1] == MINE, rec=r[2], pct=r[3], gb=r[4], last=r[5], moves=r[7], proj=round(now[r[1]], 2),
               tot=totals[r[1]], rk=[srank(r[1], i) for i in range(9)], wl=h2h[r[1]]) for r in standings]
 cats = [dict(c=c, proj=cat_rank(i, mine), now=srank(MINE, i), wl=h2h[MINE][i], v=totals[MINE][i],
              avg=round(st.mean(t[i] for t in totals.values()), 3 if i < 2 else 0),
@@ -192,11 +192,18 @@ for f in (l[2:].split("|") for l in lines if l.startswith("M~") and not l.starts
         row.update(res="", score="", exp=round(sum(pr), 1), pr=[round(x, 2) for x in pr])
     sched.append(row)
 
+# Daily lineups for the current matchup: {"me": {date: [[slot, id], ...]}, "opp": {...}}
+lineups = {"me": {}, "opp": {}}
+for l in lines:
+    if l.startswith("Y~"):
+        side, d, r = l[2:].split("|")
+        lineups[side][d] = [[a.replace("U", "Util"), b] for a, b in (x.split(":") for x in r.split())]
+
 r4 = lambda xs: [round(x, 3) for x in xs]
 out = dict(
     asOf=sys.argv[1], week=10, place=place[MINE], record=record[MINE], ord=[ordinal(i) for i in range(13)],
     expected=round(now[MINE], 2), powerRank=1 + sum(v > now[MINE] for v in now.values()),
-    slots=SLOTS, catNames=CATS, cats=cats, teams=teams, adds=adds, trades=picks, sched=sched, nba=nba,
+    lineups=lineups, slots=SLOTS, catNames=CATS, cats=cats, teams=teams, adds=adds, trades=picks, sched=sched, nba=nba,
     weeks=[[w, a.isoformat(), b.isoformat()] for w, a, b in weeks],
     players=[dict(id=p["id"], n=p["n"], t=p["t"], pos=p["pos"], inj=p["inj"], ros=p["ros"], mpg=p["mpg"], l30=p["l30"], dp=int(draft.get(p["id"], 0)),
                   o=0 if p["owner"] == "FA" else -1 if p["owner"] == MINE else place[p["owner"]],
@@ -207,7 +214,6 @@ out = dict(
                   gp=p["gp"], ps=r4(x / p["gp"] for x in p["raw"]), cs=season.get(p["id"])) for p in players])
 assert set(SLOTS) == set(rosters[MINE]), "SLOTS does not match the exported roster"
 text = json.dumps(out, ensure_ascii=False, separators=(",", ":"))
-assert not [t for t in place if t in text], "a team name leaked into the public file"
 (ROOT / "data/league.json").write_text(text)
 
 if __name__ == "__main__":
