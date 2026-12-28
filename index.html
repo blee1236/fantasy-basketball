@@ -216,7 +216,7 @@ document.addEventListener('change',e=>{const k=e.target.dataset.sel;if(k){view[k
 document.addEventListener('input',e=>{if(e.target.id==='q'){view.q=e.target.value;const c=e.target.selectionStart;draw();const q=$('#q');q.focus();q.setSelectionRange(c,c)}});
 $('#tabs').addEventListener('keydown',e=>{const i=TABS.findIndex(t=>t[0]===cur),s={ArrowRight:1,ArrowLeft:-1}[e.key];if(s){go(TABS[(i+s+TABS.length)%TABS.length][0],true);$('#t-'+cur).focus()}});
 addEventListener('hashchange',()=>go(location.hash.slice(1)));
-fetch('data/league.json').then(r=>{if(!r.ok)throw Error();return r.json()}).then(d=>{D=d;D.players.forEach(p=>by[p.id]=p);stars=new Set(store.get()||Object.keys(D.slots));$('#sub').textContent=`${D.ord[D.place]} place, ${D.record} · 12-team, 9-category · League data as of ${day(D.asOf)}`;go(location.hash.slice(1)||'matchup')}).catch(e=>{console.error(e);$('#sub').textContent='';$('#main').innerHTML='<p>The league data could not be loaded. Refresh to try again.</p>'});
+fetch('data/league.json',{cache:'no-cache'}).then(r=>{if(!r.ok)throw Error();return r.json()}).then(d=>{D=d;D.players.forEach(p=>by[p.id]=p);stars=new Set(store.get()||Object.keys(D.slots));$('#sub').textContent=`${D.ord[D.place]} place, ${D.record} · 12-team, 9-category · League data as of ${day(D.asOf)}`;go(location.hash.slice(1)||'matchup')}).catch(e=>{console.error(e);$('#sub').textContent='';$('#main').innerHTML='<p>The league data could not be loaded. Refresh to try again.</p>'});
 </script>
 </body>
 </html>
