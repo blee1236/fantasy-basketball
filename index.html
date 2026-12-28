@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bennett's Brilliant Team</title>
+<meta name="description" content="Roster, rankings and category analysis for a 9-category fantasy basketball team.">
+<style>
+:root{--navy:#1D4F91;--deep:#0C2340;--pale:#E6F1F8;--bg:#F7FAFC;--line:#dbe4ec;--muted:#55697D;--g3:#4a9c2d;--g2:#7fd56a;--g1:#b8e4ad;--r1:#d5a1a1;--r2:#e2483d;color-scheme:light}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:#1A2B3C;font:14px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif}
+header{background:var(--deep);color:#fff;position:sticky;top:0;z-index:5}
+.wrap{max-width:1420px;margin:0 auto;padding:0 16px}
+.top{display:flex;flex-wrap:wrap;gap:2px 16px;align-items:baseline;padding-top:12px}
+h1{font-size:19px;margin:0}.top span{color:#c7d9e8;font-size:13px}
+[role=tablist]{display:flex;gap:2px;overflow-x:auto;padding-top:8px}
+[role=tab]{background:none;border:0;border-bottom:3px solid transparent;color:#DCE9F3;font:inherit;font-weight:600;padding:8px 11px;white-space:nowrap;cursor:pointer}
+[role=tab][aria-selected=true]{color:#fff;border-color:#B9D9EB}
+button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible{outline:3px solid #6aa7dd;outline-offset:1px}
+main.wrap{padding:20px 16px 50px}h2{font-size:20px;margin:0 0 4px;color:var(--deep)}h3{font-size:16px;margin:26px 0 6px;color:var(--deep)}
+p.note{color:var(--muted);margin:0 0 14px;max-width:80ch}a{color:var(--navy)}
+.scroll{overflow:auto;max-height:78vh;background:#fff;border:1px solid var(--line);border-radius:8px}
+table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
+th,td{padding:7px 9px;text-align:center;white-space:nowrap;border-bottom:1px solid var(--line)}
+th{position:sticky;top:0;background:#eaf0f5;font-size:12px;color:var(--deep);z-index:1}
+th button{all:unset;cursor:pointer;font-weight:700}th button:focus-visible{outline:2px solid var(--navy)}th.on button{color:var(--navy);text-decoration:underline}
+.l{text-align:left}td.l b{font-weight:600}tr.me td:not([style*=background]){background:var(--pale)}
+.heat td.h{border-right:1px solid #fff;border-bottom-color:#fff;color:#10181f;font-weight:600}
+.heat small{font-weight:500;margin-left:7px;font-size:11px}
+.star{all:unset;cursor:pointer;color:#8b9aa8;font-size:16px;padding:0 5px 0 0}.star[aria-pressed=true]{color:#b87500}.star:focus-visible{outline:2px solid var(--navy)}
+.inj{background:#fbe0de;color:#9b1c14;font-size:11px;font-weight:700;border-radius:4px;padding:1px 5px;margin-left:5px}
+.bar{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;margin:0 0 12px}
+.seg{display:inline-flex;border:1px solid var(--navy);border-radius:7px;overflow:hidden}.seg button{border:0;background:#fff;color:var(--navy);font:inherit;font-weight:600;padding:6px 12px;cursor:pointer}.seg button[aria-pressed=true]{background:var(--navy);color:#fff}
+select,input{font:inherit;padding:6px 9px;border:1px solid #b9c7d4;border-radius:7px;background:#fff;color:inherit}
+.key{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:12px;color:var(--muted)}.key i{display:inline-block;width:13px;height:13px;border-radius:3px;margin-right:4px;vertical-align:-2px;border:1px solid var(--line)}
+.up{color:#17733d;font-weight:600}.dn{color:#b3261e;font-weight:600}.mut{color:var(--muted)}
+.news{list-style:none;padding:0;margin:0;background:#fff;border:1px solid var(--line);border-radius:8px}.news li{padding:10px 14px;border-bottom:1px solid var(--line)}.news li:last-child{border:0}.news small{color:var(--muted);display:block}
+@media(max-width:600px){th,td{padding:6px 7px}}
+</style>
+</head>
+<body>
+<header><div class="wrap"><div class="top"><h1>Bennett's Brilliant Team</h1><span id="sub">Loading…</span></div><div role="tablist" aria-label="Sections" id="tabs"></div></div></header>
+<main class="wrap" id="main" role="tabpanel" tabindex="-1"></main>
+<script>
+'use strict';
+const $=s=>document.querySelector(s),esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const TABS=[['team','My team'],['standings','Standings'],['leaders','Category leaders'],['rankings','Rankings'],['strengths','Strengths'],['targets','Targets'],['schedule','Schedule'],['news','News'],['free','Free agents']];
+let D,by={},stars=new Set();
+const view={time:'ros',unit:'avg',pos:'',own:'',q:'',sort:'r',dir:1,all:false};
+const store={get(){try{return JSON.parse(localStorage.getItem('fbb-stars'))}catch{return null}},set(){try{localStorage.setItem('fbb-stars',JSON.stringify([...stars]))}catch{}}};
+const place=n=>D.ord[n]+' place',owner=o=>o===-1?'My team':o===0?'Free agent':place(o);
+const star=p=>`<button class="star" data-star="${p.id}" aria-pressed="${stars.has(p.id)}" aria-label="Highlight ${esc(p.n)}" title="Highlight for news">${stars.has(p.id)?'★':'☆'}</button>`;
+const name=p=>star(p)+`<b>${esc(p.n)}</b>`+(p.inj?`<span class="inj">${esc(p.inj)}</span>`:'');
+const heat=z=>z>=1.5?'var(--g3)':z>=.75?'var(--g2)':z>=.25?'var(--g1)':z>-.5?'#fff':z>-1.25?'var(--r1)':'var(--r2)';
+const rkHeat=r=>r<=2?'var(--g3)':r<=4?'var(--g2)':r<=5?'var(--g1)':r<=8?'#fff':r<=10?'var(--r1)':'var(--r2)';
+const pct=x=>x.toFixed(3),catv=(v,i)=>i<2?pct(v):Math.round(v).toLocaleString();
+const key='<div class="key"><span><i style="background:var(--g3)"></i>Elite</span><span><i style="background:var(--g2)"></i>Strong</span><span><i style="background:var(--g1)"></i>Good</span><span><i style="background:#fff"></i>Average</span><span><i style="background:var(--r1)"></i>Weak</span><span><i style="background:var(--r2)"></i>Poor</span></div>';
+const vi=()=>(view.time==='ros'?0:2)+(view.unit==='avg'?0:1);
+// Returns games, minutes and the 11 numbers behind the nine categories, in the chosen view.
+function line(p){const k=vi(),ros=k<2,gp=ros?p.gp:p.cs?.[0],s=ros?p.ps:p.cs?.slice(1);if(!s)return null;const m=k%2?gp:1;return{k,gp,r:p.r[k],v:p.v[k],z:p.z[k],s:s.map(x=>x*m),
+  c:[s[1]?s[0]/s[1]:0,s[3]?s[2]/s[3]:0,...s.slice(4).map(x=>x*m)]}}
+const HEAD=[['r','R#'],['n','PLAYER'],['dp','DRAFT'],['pos','POS'],['t','TEAM'],['o','OWNER'],['gp','GP'],['mpg','MPG'],...['FG%','FT%','3PM','PTS','REB','AST','STL','BLK','TO'].map((c,i)=>['c'+i,c]),['v','TOTAL'],['l30','LAST 30']];
+const LOW=new Set(['r','n','dp','pos','t','o','l30','c8']);
+function table(list,lead){
+  let rows=list.map(p=>({p,x:line(p)})).filter(r=>r.x&&r.x.r);
+  const val=r=>{const k=view.sort;if(k[0]==='c')return r.x.c[+k[1]];if(k==='r'||k==='v'||k==='gp')return r.x[k];if(k==='dp'||k==='l30')return +r.p[k]||9999;if(k==='mpg')return +r.p.mpg;return r.p[k]};
+  if(!lead)rows.sort((a,b)=>{const x=val(a),y=val(b);return (typeof x==='string'?x.localeCompare(y):x-y)*view.dir||a.x.r-b.x.r});
+  const total=rows.length;if(!lead&&!view.all)rows=rows.slice(0,150);
+  const f=n=>view.unit==='avg'?n.toFixed(1):Math.round(n).toLocaleString();
+  return `<div class="scroll"><table class="heat"><thead><tr>${lead?'<th>SLOT</th>':''}${HEAD.map(([k,h])=>lead?`<th${k==='n'?' class="l"':''}>${h}</th>`:`<th class="${k==='n'?'l ':''}${view.sort===k?'on':''}"${view.sort===k?` aria-sort="${view.dir>0?'ascending':'descending'}"`:''}><button data-sort="${k}">${h}</button></th>`).join('')}</tr></thead><tbody>`+
+  rows.map(({p,x})=>`<tr class="${p.o===-1&&!lead?'me':''}">${lead?`<td>${D.slots[p.id]}</td>`:''}<td>${x.r}</td><td class="l">${name(p)}</td><td>${p.dp||'<span class="mut">Undrafted</span>'}</td><td>${p.pos.replace(/,/g,'/')}</td><td>${p.t}</td><td>${owner(p.o)}</td><td>${Math.round(x.gp)}</td><td>${p.mpg||'–'}</td>`+
+    x.c.map((c,i)=>`<td class="h" style="background:${heat(x.z[i])}">${i<2?pct(c)+`<small>(${f(x.s[i*2])}/${f(x.s[i*2+1])})</small>`:f(c)}</td>`).join('')+`<td><b>${x.v.toFixed(2)}</b></td><td>${p.l30||'–'}</td></tr>`).join('')+
+  `</tbody></table></div>`+(!lead&&total>rows.length?`<p><button data-all style="font:inherit;padding:6px 12px">Show all ${total} players</button></p>`:'')+(total?'':'<p>No players match these filters.</p>')}
+const seg=(k,o)=>`<span class="seg">${o.map(([v,t])=>`<button data-set="${k}:${v}" aria-pressed="${view[k]===v}">${t}</button>`).join('')}</span>`;
+const toggles=()=>seg('time',[['ros','Rest of season'],['now','Current']])+seg('unit',[['avg','Averages'],['tot','Totals']]);
+function filters(own){const o=(k,l,a)=>`<select data-sel="${k}" aria-label="${l}">${a.map(([v,t])=>`<option value="${v}"${view[k]===v?' selected':''}>${t}</option>`).join('')}</select>`;
+  return `<div class="bar">${toggles()}${o('pos','Position',[['','All positions'],...['PG','SG','SF','PF','C'].map(x=>[x,x])])}${own?o('own','Owner',[['','All players'],['me','My team'],['fa','Free agents'],['opp','Other teams'],['star','Highlighted']]):''}<input type="search" id="q" placeholder="Search players" aria-label="Search players" value="${esc(view.q)}"></div>`}
+const fold=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+const pass=(p,free)=>(!view.pos||p.pos.split(',').includes(view.pos))&&(!view.q||fold(p.n).includes(fold(view.q)))&&(free?p.o===0:!view.own||(view.own==='me'?p.o===-1:view.own==='fa'?p.o===0:view.own==='opp'?p.o>0:stars.has(p.id)));
+const moves=m=>m.length?m.map(([c,a,b])=>`<span class="${b<a?'up':'dn'}">${c} ${D.ord[a]}→${D.ord[b]}</span>`).join(', '):'<span class="mut">No rank changes</span>';
+const day=s=>new Date(s+'T12:00').toLocaleDateString('en-US',{month:'short',day:'numeric'});
+const R={
+team(){const o=Object.keys(D.slots),sl=['PG','SG','G','SF','PF','F','C','Util','BN','IL'];o.sort((a,b)=>sl.indexOf(D.slots[a])-sl.indexOf(D.slots[b]));
+  return `<h2>My team</h2><p class="note">${D.ord[D.place]} of 12 at ${D.record}. Star a player to follow them in the News tab.</p><div class="bar">${toggles()}${key}</div>`+table(o.map(i=>by[i]),true)},
+standings(){return `<h2>Standings</h2><p class="note">Through week 9. Opponents are listed by place, since this page is public. Projected categories is my estimate of how many of the 9 categories each roster would win in an average week from here.</p><div class="scroll"><table><thead><tr><th>Rank</th><th class="l">Team</th><th>W-L-T</th><th>Pct</th><th>GB</th><th>Last week</th><th>Moves</th><th>Projected categories</th></tr></thead><tbody>${D.teams.map(t=>`<tr class="${t.me?'me':''}"><td>${t.place}</td><td class="l"><b>${t.me?"Bennett's Brilliant Team":place(t.place)+' team'}</b></td><td>${t.rec}</td><td>${t.pct}</td><td>${t.gb}</td><td>${t.last}</td><td>${t.moves}</td><td>${t.proj.toFixed(1)}</td></tr>`).join('')}</tbody></table></div><p class="note" style="margin-top:12px">Top 8 make the playoffs, weeks 18 to 20.</p>`},
+leaders(){const nm=t=>t.me?'<b>My team</b>':place(t.place);
+  return `<h2>Category leaders</h2><p class="note">Season-to-date team totals. Low is good for turnovers.</p><div class="scroll"><table><thead><tr><th class="l">Category</th><th>Leader</th><th>2nd</th><th>3rd</th><th>My team</th></tr></thead><tbody>${D.catNames.map((c,i)=>{const s=[...D.teams].sort((a,b)=>a.rk[i]-b.rk[i]),m=D.teams.find(t=>t.me);return `<tr><td class="l"><b>${c}</b></td>${s.slice(0,3).map(t=>`<td>${nm(t)} <span class="mut">${catv(t.tot[i],i)}</span></td>`).join('')}<td>${D.ord[m.rk[i]]} <span class="mut">${catv(m.tot[i],i)}</span></td></tr>`}).join('')}</tbody></table></div>
+  <h3>Every team, every category</h3><p class="note">Colored by league rank.</p><div class="scroll"><table class="heat"><thead><tr><th class="l">Team</th>${D.catNames.map(c=>`<th>${c}</th>`).join('')}</tr></thead><tbody>${D.teams.map(t=>`<tr class="${t.me?'me':''}"><td class="l">${nm(t)}</td>${t.tot.map((v,i)=>`<td class="h" style="background:${rkHeat(t.rk[i])}">${catv(v,i)}<small>${D.ord[t.rk[i]]}</small></td>`).join('')}</tr>`).join('')}</tbody></table></div>`},
+rankings(){return `<h2>Player rankings</h2><p class="note">${view.time==='ros'?"Built from Yahoo's projections for remaining games.":'Built from season stats so far.'} ${view.unit==='avg'?'Per-game averages'+(view.time==='now'?', minimum 5 games.':'.'):'Totals, so games played count.'} Draft is the overall pick in our league.</p>${filters(true)}<div class="bar">${key}</div>`+table(D.players.filter(p=>pass(p)))},
+free(){return `<h2>Free agents</h2><p class="note">Unrostered when this snapshot was taken. Last 30 is the player's per-game rank over the past 30 days.</p>${filters(false)}<div class="bar">${key}</div>`+table(D.players.filter(p=>pass(p,true)))},
+strengths(){const g=(t,f)=>D.cats.filter(f).map(c=>c.c).join(', ')||'None';
+  return `<h2>Strengths and weaknesses</h2><p class="note"><b>Strong from here:</b> ${g('',c=>c.proj<=4)}. <b>Weak from here:</b> ${g('',c=>c.proj>=9)}. Projected rank compares each roster's best 13 players using Yahoo's remaining-game projections.</p><div class="scroll"><table class="heat"><thead><tr><th class="l">Category</th><th>Rank so far</th><th>Projected rank</th><th>Weekly record</th><th>My season total</th><th>League average</th></tr></thead><tbody>${D.cats.map((c,i)=>`<tr><td class="l"><b>${c.c}</b></td><td class="h" style="background:${rkHeat(c.now)}">${D.ord[c.now]}</td><td class="h" style="background:${rkHeat(c.proj)}">${D.ord[c.proj]}</td><td>${c.wl}</td><td>${catv(c.v,i)}</td><td>${catv(c.avg,i)}</td></tr>`).join('')}</tbody></table></div>
+  <p class="note" style="margin-top:12px">My roster projects for ${D.expected.toFixed(1)} of 9 categories against an average opponent, ${D.ord[D.powerRank]} in the league. That assumes the projections hold and injured players return on Yahoo's timetable.</p>`},
+targets(){const row=(x,o)=>`<tr><td class="l">${name(by[x.id||x.get])}</td><td>${by[x.id||x.get].pos.replace(/,/g,'/')}</td><td>${by[x.id||x.get].r[0]} / ${by[x.id||x.get].r[1]}</td><td>${by[x.id||x.get].l30||'–'}</td>${o?`<td>${place(x.place)}</td>`:''}<td class="l">${esc(by[x.drop||x.give].n)} <span class="mut">(${by[x.drop||x.give].r[0]} / ${by[x.drop||x.give].r[1]})</span></td><td class="up">+${x.gain.toFixed(2)}</td><td class="l">${moves(x.moves)}</td></tr>`;
+  const t=(a,o)=>`<div class="scroll"><table><thead><tr><th class="l">Target</th><th>Pos</th><th>ROS avg / total</th><th>Last 30</th>${o?'<th>Owner</th>':''}<th class="l">${o?'Offer':'Drop'}</th><th>Categories per week</th><th class="l">Projected rank changes</th></tr></thead><tbody>${a.map(x=>row(x,o)).join('')}</tbody></table></div>`;
+  return `<h2>Players to target</h2><p class="note">Each move is tested by swapping the player onto my roster and re-projecting all nine categories. The gains are small, so treat them as tiebreakers and check news before acting.</p><h3>Free agents</h3>${t(D.adds,false)}<h3>Trade ideas</h3><p class="note">One-for-one swaps of similar value that help me and leave the other team about even or better.</p>${t(D.trades,true)}`},
+schedule(){const W=Object.fromEntries(D.weeks.map(w=>[w[0],w])),mine=Object.keys(D.slots).map(i=>by[i]);
+  const fut=D.sched.filter(s=>s.w>=10),past=D.sched.filter(s=>s.w<10);
+  const gm=k=>mine.reduce((a,p)=>a+D.nba[p.t][k],0);
+  return `<h2>Schedule</h2><p class="note">Opponents by current place. Projected score uses rest-of-season numbers, and each category is colored by my chance of winning it. NBA games counts every player on my roster, injured included.</p><div class="scroll"><table class="heat"><thead><tr><th>Week</th><th>Dates</th><th class="l">Opponent</th><th>Projected</th>${D.catNames.map(c=>`<th>${c}</th>`).join('')}<th>NBA games</th></tr></thead><tbody>${fut.map(s=>`<tr><td>${s.w}</td><td>${day(W[s.w][1])} – ${day(W[s.w][2])}</td><td class="l"><b>${place(s.opp)}</b> <span class="mut">${D.teams[s.opp-1].rec}</span></td><td><b>${s.exp.toFixed(1)} – ${(9-s.exp).toFixed(1)}</b></td>${s.pr.map(x=>`<td class="h" style="background:${x>=.8?'var(--g3)':x>=.65?'var(--g2)':x>=.55?'var(--g1)':x>.45?'#fff':x>.25?'var(--r1)':'var(--r2)'}">${Math.round(x*100)}%</td>`).join('')}<td>${gm(s.w-10)}</td></tr>`).join('')}${[18,19,20].map(w=>`<tr><td>${w}</td><td>${day(W[w][1])} – ${day(W[w][2])}</td><td class="l">Playoffs</td><td colspan="10" class="mut">Opponent to be decided</td><td>${gm(w-10)}</td></tr>`).join('')}</tbody></table></div>
+  <h3>Games per player</h3><div class="scroll"><table><thead><tr><th class="l">Player</th>${D.weeks.map(w=>`<th>Wk ${w[0]}</th>`).join('')}</tr></thead><tbody>${mine.map(p=>`<tr><td class="l">${esc(p.n)} <span class="mut">${p.t}</span></td>${D.nba[p.t].map(n=>`<td>${n}</td>`).join('')}</tr>`).join('')}</tbody></table></div>
+  <h3>Results so far</h3><div class="scroll"><table><thead><tr><th>Week</th><th>Opponent</th><th>Result</th></tr></thead><tbody>${past.map(s=>`<tr><td>${s.w}</td><td>${place(s.opp)}</td><td class="${s.res==='Win'?'up':'dn'}">${s.res} ${s.score}</td></tr>`).join('')}</tbody></table></div>`},
+news(){loadNews();return `<h2>News</h2><p class="note">Live from ESPN and RotoWire. Highlighted players start as my roster. Tap a star on any tab to add or remove someone.</p><div class="bar">${seg('news',[['mine','Highlighted'],['all','All players']])}</div><div id="chips" class="bar"></div><div id="feed" aria-live="polite"><p>Loading news…</p></div>`}
+};
+view.news='mine';
+// Yahoo shortens long names ("S. Gilgeous-Alexander"), so match on first initial plus surname.
+const words=s=>fold(s).replace(/['.’]/g,'').replace(/\b(jr|sr|ii|iii|iv)\b/g,'').trim().split(/\s+/);
+const pkey=s=>{const w=words(s);return w[0][0]+' '+w.slice(1).join(' ')};
+let newsData=null;
+async function loadNews(){
+  if(!newsData){const E='https://site.api.espn.com/apis/site/v2/sports/basketball/nba/',get=(u,t)=>fetch(u).then(r=>{if(!r.ok)throw Error(r.status);return r[t]()});
+    const [n,i,r]=await Promise.allSettled([get(E+'news?limit=50','json'),get(E+'injuries','json'),get('https://www.rotowire.com/rss/news.php?sport=NBA','text')]);
+    const items=[],inj=[];
+    if(n.status==='fulfilled')for(const a of n.value.articles||[])items.push({t:a.headline,u:a.links?.web?.href,d:new Date(a.published),s:'ESPN',ppl:(a.categories||[]).filter(c=>c.type==='athlete').map(c=>pkey(c.description||' x'))});
+    if(r.status==='fulfilled')for(const x of new DOMParser().parseFromString(r.value,'text/xml').querySelectorAll('item')){const q=k=>x.querySelector(k)?.textContent.trim()||'',t=q('title');items.push({t,u:q('link'),d:new Date(q('pubDate').replace('PST','-0800').replace('PDT','-0700')),s:'RotoWire',ppl:[pkey(t.split(':')[0]+' ')]})}
+    if(i.status==='fulfilled')for(const t of i.value.injuries||[])for(const x of t.injuries||[])inj.push({n:x.athlete?.displayName||'',u:x.athlete?.links?.[0]?.href,st:x.status,ty:[x.details?.side,x.details?.type].filter(v=>v&&v!=='Not Specified').join(' '),ret:x.details?.returnDate,d:new Date(x.date)});
+    const res={items:items.sort((a,b)=>b.d-a.d),inj:inj.sort((a,b)=>b.d-a.d),bad:[['ESPN news',n],['ESPN injuries',i],['RotoWire',r]].filter(x=>x[1].status!=='fulfilled').map(x=>x[0])};
+    if(res.bad.length<3)newsData=res;else{if($('#feed'))$('#feed').innerHTML='<p>News could not be loaded. Check your connection, then reopen this tab.</p>';return}}
+  drawNews()}
+function drawNews(){const f=$('#feed');if(!f||!newsData)return;const all=view.news==='all',ps=[...stars].map(i=>by[i]).filter(Boolean),keys=new Set(ps.map(p=>pkey(p.n)));
+  $('#chips').innerHTML=ps.map(p=>`<span>${star(p)}${esc(p.n)}</span>`).join('')||'<span>No highlighted players yet.</span>';
+  const when=d=>isNaN(d)?'':d.toLocaleString('en-US',{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}),link=(u,t)=>/^https?:\/\//.test(u||'')?`<a href="${esc(u)}" target="_blank" rel="noopener">${esc(t)}</a>`:esc(t);
+  const it=newsData.items.filter(x=>all||x.ppl.some(k=>keys.has(k))||ps.some(p=>fold(x.t).includes(words(p.n).slice(1).join(' '))&&fold(x.t).includes(words(p.n)[0]))),inj=newsData.inj.filter(x=>all||keys.has(pkey(x.n)));
+  f.innerHTML=(newsData.bad.length?`<p class="dn">Unavailable right now: ${newsData.bad.join(', ')}.</p>`:'')+`<h3>Injuries</h3>`+(inj.length?`<ul class="news">${inj.map(x=>`<li>${link(x.u,x.n)} <span class="inj">${esc(x.st)}</span> ${esc(x.ty)}<small>${x.ret?'Estimated return '+day(x.ret.slice(0,10))+' · ':''}Updated ${when(x.d)}</small></li>`).join('')}</ul>`:'<p>No listed injuries for these players.</p>')+
+  `<h3>Headlines</h3>`+(it.length?`<ul class="news">${it.map(x=>`<li>${link(x.u,x.t)}<small>${x.s} · ${when(x.d)}</small></li>`).join('')}</ul>`:'<p>No current headlines for these players. Switch to All players for the full feed.</p>')+
+  (all||!ps.length?'':`<h3>Search by player</h3><p>${ps.map(p=>`<a href="https://news.google.com/search?q=${encodeURIComponent('"'+p.n+'" NBA')}" target="_blank" rel="noopener">${esc(p.n)}</a>`).join(' · ')}</p>`)}
+let cur='team';
+function draw(){$('#tabs').innerHTML=TABS.map(([k,t])=>`<button role="tab" id="t-${k}" data-tab="${k}" aria-controls="main" aria-selected="${k===cur}" tabindex="${k===cur?0:-1}">${t}</button>`).join('');$('#main').setAttribute('aria-labelledby','t-'+cur);const s=$('#main .scroll'),x=s?.scrollLeft||0;$('#main').innerHTML=R[cur]();const n=$('#main .scroll');if(n)n.scrollLeft=x}
+function go(k,push){if(!R[k]||!TABS.some(t=>t[0]===k))k='team';if(k!==cur){view.sort='r';view.dir=1;view.all=false;view.q='';view.pos=''}cur=k;if(push)history.replaceState(null,'','#'+k);draw();$('#t-'+k).scrollIntoView({block:'nearest',inline:'nearest'});scrollTo(0,0)}
+document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;
+  if(d.tab)go(d.tab,true);
+  else if(d.star){const on=!stars.has(d.star);on?stars.add(d.star):stars.delete(d.star);store.set();
+    if(cur==='news')drawNews();else document.querySelectorAll(`[data-star="${d.star}"]`).forEach(x=>{x.textContent=on?'★':'☆';x.setAttribute('aria-pressed',on)})}
+  else if(d.sort){if(view.sort===d.sort)view.dir*=-1;else{view.sort=d.sort;view.dir=LOW.has(d.sort)?1:-1}draw();$(`[data-sort="${d.sort}"]`)?.focus({preventScroll:true})}
+  else if(d.set){const [k,v]=d.set.split(':');view[k]=v;draw();$(`[data-set="${d.set}"]`)?.focus({preventScroll:true})}
+  else if('all' in d){view.all=true;draw()}});
+document.addEventListener('change',e=>{const k=e.target.dataset.sel;if(k){view[k]=e.target.value;draw();$(`[data-sel="${k}"]`).focus()}});
+document.addEventListener('input',e=>{if(e.target.id==='q'){view.q=e.target.value;const c=e.target.selectionStart;draw();const q=$('#q');q.focus();q.setSelectionRange(c,c)}});
+$('#tabs').addEventListener('keydown',e=>{const i=TABS.findIndex(t=>t[0]===cur),s={ArrowRight:1,ArrowLeft:-1}[e.key];if(s){go(TABS[(i+s+TABS.length)%TABS.length][0],true);$('#t-'+cur).focus()}});
+addEventListener('hashchange',()=>go(location.hash.slice(1)));
+fetch('data/league.json').then(r=>{if(!r.ok)throw Error();return r.json()}).then(d=>{D=d;D.players.forEach(p=>by[p.id]=p);stars=new Set(store.get()||Object.keys(D.slots));$('#sub').textContent=`${D.ord[D.place]} place, ${D.record} · 12-team, 9-category · League data as of ${day(D.asOf)}`;go(location.hash.slice(1)||'team')}).catch(e=>{console.error(e);$('#sub').textContent='';$('#main').innerHTML='<p>The league data could not be loaded. Refresh to try again.</p>'});
+</script>
+</body>
+</html>
